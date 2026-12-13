@@ -3041,6 +3041,8 @@ function Library:CreateWindow(...)
         WindowLabel.Text = Title;
     end;
 
+    local TabBlockers = {};
+
     function Window:AddTab(Name)
         local Tab = {
             Groupboxes = {};
@@ -3074,6 +3076,7 @@ function Library:CreateWindow(...)
         });
 
         local Blocker = Library:Create('Frame', {
+            Name = 'TabBlocker';
             BackgroundColor3 = Library.AccentColor;
             BorderSizePixel = 0;
             Position = UDim2.new(0, 0, 1, -2);
@@ -3083,6 +3086,8 @@ function Library:CreateWindow(...)
             ZIndex = 3;
             Parent = TabButton;
         });
+
+        TabBlockers[Blocker] = Tab;
 
         Library:AddToRegistry(Blocker, {
             BackgroundColor3 = 'AccentColor';
@@ -3140,6 +3145,8 @@ function Library:CreateWindow(...)
             Center = MiddleSide;
             Right = RightSide;
         };
+
+        Tab.Blocker = Blocker;
 
         function Tab:RefreshVisuals()
             Blocker.Visible = true;
@@ -3524,6 +3531,14 @@ function Library:CreateWindow(...)
     local Toggled = false;
     local Fading = false;
 
+    local function SyncAllTabs()
+        for _, ExistingTab in next, Window.Tabs do
+            if ExistingTab.RefreshVisuals then
+                ExistingTab:RefreshVisuals();
+            end;
+        end;
+    end;
+
     function Library:Toggle()
         if Fading then
             return;
@@ -3534,14 +3549,11 @@ function Library:CreateWindow(...)
         Toggled = (not Toggled);
         ModalElement.Modal = Toggled;
 
+        SyncAllTabs();
+
         if Toggled then
             Outer.Visible = true;
-
-            for _, ExistingTab in next, Window.Tabs do
-                if ExistingTab.RefreshVisuals then
-                    ExistingTab:RefreshVisuals();
-                end;
-            end;
+            SyncAllTabs();
 
             task.spawn(function()
                 local State = InputService.MouseIconEnabled;
@@ -3583,6 +3595,10 @@ function Library:CreateWindow(...)
         end;
 
         for _, Desc in next, Outer:GetDescendants() do
+            if TabBlockers[Desc] then
+                continue;
+            end;
+
             local Properties = {};
 
             if Desc:IsA('ImageLabel') then
@@ -3619,14 +3635,7 @@ function Library:CreateWindow(...)
         task.wait(FadeTime);
 
         Outer.Visible = Toggled;
-
-        if Toggled then
-            for _, ExistingTab in next, Window.Tabs do
-                if ExistingTab.RefreshVisuals then
-                    ExistingTab:RefreshVisuals();
-                end;
-            end;
-        end;
+        SyncAllTabs();
 
         Fading = false;
     end
