@@ -1326,16 +1326,27 @@ local BaseGroupbox = {};
 do
     local Funcs = {};
 
+    function Funcs:RegisterSearchItem(Text, Objects)
+        if self.SearchItems then
+            table.insert(self.SearchItems, {
+                Text = tostring(Text or ''):lower();
+                Objects = Objects;
+            });
+        end;
+    end;
+
     function Funcs:AddBlank(Size)
         local Groupbox = self;
         local Container = Groupbox.Container;
 
-        Library:Create('Frame', {
+        local Spacer = Library:Create('Frame', {
             BackgroundTransparency = 1;
             Size = UDim2.new(1, 0, 0, Size);
             ZIndex = 1;
             Parent = Container;
         });
+
+        return Spacer;
     end;
 
     function Funcs:AddLabel(Text, DoesWrap)
@@ -1370,11 +1381,17 @@ do
         Label.TextLabel = TextLabel;
         Label.Container = Container;
 
-        function Label:SetText(Text)
-            TextLabel.Text = Text
+        local SearchEntry = { Text = tostring(Text or ''):lower(), Objects = { TextLabel } };
+        if Groupbox.SearchItems then
+            table.insert(Groupbox.SearchItems, SearchEntry);
+        end
+
+        function Label:SetText(NewText)
+            TextLabel.Text = NewText
+            SearchEntry.Text = tostring(NewText or ''):lower();
 
             if DoesWrap then
-                local Y = select(2, Library:GetTextBounds(Text, Library.Font, 14, Vector2.new(TextLabel.AbsoluteSize.X, math.huge)))
+                local Y = select(2, Library:GetTextBounds(NewText, Library.Font, 14, Vector2.new(TextLabel.AbsoluteSize.X, math.huge)))
                 TextLabel.Size = UDim2.new(1, -4, 0, Y)
             end
 
@@ -1385,7 +1402,8 @@ do
             setmetatable(Label, BaseAddons);
         end
 
-        Groupbox:AddBlank(5);
+        local Blank = Groupbox:AddBlank(5);
+        table.insert(SearchEntry.Objects, Blank);
         Groupbox:Resize();
 
         return Label;
@@ -1524,6 +1542,11 @@ do
 
         InitEvents(Button)
 
+        local SearchEntry = { Text = tostring(Button.Text or ''):lower(), Objects = { Button.Outer } };
+        if Groupbox.SearchItems then
+            table.insert(Groupbox.SearchItems, SearchEntry);
+        end
+
         function Button:AddTooltip(tooltip)
             if type(tooltip) == 'string' then
                 Library:AddToolTip(tooltip, self.Outer)
@@ -1545,6 +1568,8 @@ do
             SubButton.Outer.Size = UDim2.new(1, -2, 1, 0)
             SubButton.Outer.Parent = self.Outer
 
+            SearchEntry.Text = SearchEntry.Text .. ' ' .. tostring(SubButton.Text or ''):lower();
+
             function SubButton:AddTooltip(tooltip)
                 if type(tooltip) == 'string' then
                     Library:AddToolTip(tooltip, self.Outer)
@@ -1564,7 +1589,8 @@ do
             Button:AddTooltip(Button.Tooltip)
         end
 
-        Groupbox:AddBlank(5);
+        local Blank = Groupbox:AddBlank(5);
+        table.insert(SearchEntry.Objects, Blank);
         Groupbox:Resize();
 
         return Button;
@@ -1578,7 +1604,7 @@ do
             Type = 'Divider',
         }
 
-        Groupbox:AddBlank(2);
+        local Blank1 = Groupbox:AddBlank(2);
         local DividerOuter = Library:Create('Frame', {
             BackgroundColor3 = Color3.new(0, 0, 0);
             BorderColor3 = Color3.new(0, 0, 0);
@@ -1607,7 +1633,8 @@ do
             BorderColor3 = 'OutlineColor';
         });
 
-        Groupbox:AddBlank(9);
+        local Blank2 = Groupbox:AddBlank(9);
+        Groupbox:RegisterSearchItem('', { Blank1, DividerOuter, Blank2 });
         Groupbox:Resize();
     end
 
@@ -1634,7 +1661,7 @@ do
             Parent = Container;
         });
 
-        Groupbox:AddBlank(1);
+        local Blank1 = Groupbox:AddBlank(1);
 
         local TextBoxOuter = Library:Create('Frame', {
             BackgroundColor3 = Color3.new(0, 0, 0);
@@ -1669,7 +1696,7 @@ do
 
         Library:ApplySheen(TextBoxInner, Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 190, 190), 90);
 
-        local Container = Library:Create('Frame', {
+        local TextContainer = Library:Create('Frame', {
             BackgroundTransparency = 1;
             ClipsDescendants = true;
 
@@ -1697,7 +1724,7 @@ do
             TextXAlignment = Enum.TextXAlignment.Left;
 
             ZIndex = 7;
-            Parent = Container;
+            Parent = TextContainer;
         });
 
         Library:ApplyTextStroke(Box);
@@ -1736,7 +1763,7 @@ do
 
         local function Update()
             local PADDING = 2
-            local reveal = Container.AbsoluteSize.X
+            local reveal = TextContainer.AbsoluteSize.X
 
             if not Box:IsFocused() or Box.TextBounds.X <= reveal - 2 * PADDING then
                 Box.Position = UDim2.new(0, PADDING, 0, 0)
@@ -1773,7 +1800,8 @@ do
             Func(Textbox.Value);
         end;
 
-        Groupbox:AddBlank(5);
+        local Blank2 = Groupbox:AddBlank(5);
+        Groupbox:RegisterSearchItem(Info.Text, { InputLabel, Blank1, TextBoxOuter, Blank2 });
         Groupbox:Resize();
 
         Options[Idx] = Textbox;
@@ -1913,7 +1941,8 @@ do
         end
 
         Toggle:Display();
-        Groupbox:AddBlank(Info.BlankSize or 5 + 2);
+        local Blank = Groupbox:AddBlank(Info.BlankSize or 5 + 2);
+        Groupbox:RegisterSearchItem(Info.Text, { ToggleOuter, Blank });
         Groupbox:Resize();
 
         Toggle.TextLabel = ToggleLabel;
@@ -1946,9 +1975,10 @@ do
 
         local Groupbox = self;
         local Container = Groupbox.Container;
+        local SearchObjs = {};
 
         if not Info.Compact then
-            Library:CreateLabel({
+            local SliderLabel = Library:CreateLabel({
                 Size = UDim2.new(1, 0, 0, 10);
                 TextSize = 14;
                 Text = Info.Text;
@@ -1958,7 +1988,9 @@ do
                 Parent = Container;
             });
 
-            Groupbox:AddBlank(3);
+            local Blank1 = Groupbox:AddBlank(3);
+            table.insert(SearchObjs, SliderLabel);
+            table.insert(SearchObjs, Blank1);
         end
 
         local SliderOuter = Library:Create('Frame', {
@@ -2128,7 +2160,10 @@ do
 
         UpdateSliderMaxSize();
         Slider:Display();
-        Groupbox:AddBlank(Info.BlankSize or 6);
+        local Blank2 = Groupbox:AddBlank(Info.BlankSize or 6);
+        table.insert(SearchObjs, SliderOuter);
+        table.insert(SearchObjs, Blank2);
+        Groupbox:RegisterSearchItem(Info.Text, SearchObjs);
         Groupbox:Resize();
 
         Options[Idx] = Slider;
@@ -2163,6 +2198,7 @@ do
 
         local Groupbox = self;
         local Container = Groupbox.Container;
+        local SearchObjs = {};
 
         local RelativeOffset = 0;
 
@@ -2177,7 +2213,9 @@ do
                 Parent = Container;
             });
 
-            Groupbox:AddBlank(3);
+            local Blank1 = Groupbox:AddBlank(3);
+            table.insert(SearchObjs, DropdownLabel);
+            table.insert(SearchObjs, Blank1);
         end
 
         for _, Element in next, Container:GetChildren() do
@@ -2573,7 +2611,10 @@ do
             Dropdown:Display();
         end
 
-        Groupbox:AddBlank(Info.BlankSize or 5);
+        local Blank2 = Groupbox:AddBlank(Info.BlankSize or 5);
+        table.insert(SearchObjs, DropdownOuter);
+        table.insert(SearchObjs, Blank2);
+        Groupbox:RegisterSearchItem(Info.Text or Idx, SearchObjs);
         Groupbox:Resize();
 
         Options[Idx] = Dropdown;
@@ -2584,6 +2625,7 @@ do
     function Funcs:AddDependencyBox()
         local Depbox = {
             Dependencies = {};
+            SearchItems = {};
         };
         
         local Groupbox = self;
@@ -3011,7 +3053,8 @@ function Library:CreateWindow(...)
     local TabArea = Library:Create('Frame', {
         BackgroundTransparency = 1;
         Position = UDim2.new(0, 8, 0, 8);
-        Size = UDim2.new(1, -16, 0, 21);
+        Size = UDim2.new(1, -184, 0, 21);
+        ClipsDescendants = true;
         ZIndex = 1;
         Parent = MainSectionInner;
     });
@@ -3021,6 +3064,63 @@ function Library:CreateWindow(...)
         FillDirection = Enum.FillDirection.Horizontal;
         SortOrder = Enum.SortOrder.LayoutOrder;
         Parent = TabArea;
+    });
+
+    local SearchOuter = Library:Create('Frame', {
+        BackgroundColor3 = Color3.new(0, 0, 0);
+        BorderColor3 = Color3.new(0, 0, 0);
+        Position = UDim2.new(1, -172, 0, 8);
+        Size = UDim2.new(0, 164, 0, 21);
+        ZIndex = 2;
+        Parent = MainSectionInner;
+    });
+
+    Library:AddToRegistry(SearchOuter, {
+        BorderColor3 = 'Black';
+    });
+
+    local SearchInner = Library:Create('Frame', {
+        BackgroundColor3 = Library.MainColor;
+        BorderColor3 = Library.OutlineColor;
+        BorderMode = Enum.BorderMode.Inset;
+        Size = UDim2.new(1, 0, 1, 0);
+        ZIndex = 3;
+        Parent = SearchOuter;
+    });
+
+    Library:AddToRegistry(SearchInner, {
+        BackgroundColor3 = 'MainColor';
+        BorderColor3 = 'OutlineColor';
+    });
+
+    Library:ApplySheen(SearchInner, Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 190, 190), 90);
+
+    Library:OnHighlight(SearchOuter, SearchOuter,
+        { BorderColor3 = 'AccentColor' },
+        { BorderColor3 = 'Black' }
+    );
+
+    local SearchBox = Library:Create('TextBox', {
+        BackgroundTransparency = 1;
+        Position = UDim2.new(0, 6, 0, 0);
+        Size = UDim2.new(1, -12, 1, 0);
+        Font = Library.Font;
+        PlaceholderColor3 = Color3.fromRGB(145, 145, 145);
+        PlaceholderText = 'Search...';
+        Text = '';
+        TextColor3 = Library.FontColor;
+        TextSize = 13;
+        TextStrokeTransparency = 0;
+        TextXAlignment = Enum.TextXAlignment.Left;
+        ClearTextOnFocus = false;
+        ZIndex = 4;
+        Parent = SearchInner;
+    });
+
+    Library:ApplyTextStroke(SearchBox);
+
+    Library:AddToRegistry(SearchBox, {
+        TextColor3 = 'FontColor';
     });
 
     local TabContainer = Library:Create('Frame', {
@@ -3043,6 +3143,64 @@ function Library:CreateWindow(...)
 
     local TabBlockers = {};
     local IsMenuShown = false;
+
+    local function FilterGroupbox(Groupbox, Query)
+        if not Groupbox.SearchItems then
+            return;
+        end;
+
+        local GroupMatched = (Query == '') or (Groupbox.NameLower and string.find(Groupbox.NameLower, Query, 1, true) ~= nil);
+        local HasVisibleItem = false;
+
+        for _, Entry in next, Groupbox.SearchItems do
+            local Match = GroupMatched or (Entry.Text ~= '' and string.find(Entry.Text, Query, 1, true) ~= nil);
+            for _, Obj in next, Entry.Objects do
+                if Obj then
+                    Obj.Visible = Match;
+                end;
+            end;
+            if Match and Entry.Text ~= '' then
+                HasVisibleItem = true;
+            end;
+        end;
+
+        if Groupbox.BoxOuter then
+            Groupbox.BoxOuter.Visible = (Query == '') or GroupMatched or HasVisibleItem;
+        end;
+
+        Groupbox:Resize();
+    end;
+
+    local function ApplySearchFilter()
+        local Query = tostring(SearchBox.Text or ''):lower();
+
+        for _, Tab in next, Window.Tabs do
+            for _, Groupbox in next, Tab.Groupboxes do
+                FilterGroupbox(Groupbox, Query);
+            end;
+            for _, Tabbox in next, Tab.Tabboxes do
+                local AnySubMatched = false;
+                for _, SubTab in next, Tabbox.Tabs do
+                    FilterGroupbox(SubTab, Query);
+                    if Query == '' then
+                        AnySubMatched = true;
+                    else
+                        for _, Entry in next, (SubTab.SearchItems or {}) do
+                            if Entry.Text ~= '' and string.find(Entry.Text, Query, 1, true) then
+                                AnySubMatched = true;
+                                break;
+                            end;
+                        end;
+                    end;
+                end;
+                if Tabbox.BoxOuter then
+                    Tabbox.BoxOuter.Visible = (Query == '') or AnySubMatched;
+                end;
+            end;
+        end;
+    end;
+
+    SearchBox:GetPropertyChangedSignal('Text'):Connect(ApplySearchFilter);
 
     function Window:AddTab(Name)
         local Tab = {
@@ -3178,6 +3336,7 @@ function Library:CreateWindow(...)
             Tab.IsActive = true;
             Window.ActiveTab = Tab;
             Tab:RefreshVisuals();
+            ApplySearchFilter();
         end;
 
         function Tab:HideTab()
@@ -3191,7 +3350,10 @@ function Library:CreateWindow(...)
         end;
 
         function Tab:AddGroupbox(Info)
-            local Groupbox = {};
+            local Groupbox = {
+                SearchItems = {};
+                NameLower = tostring(Info.Name or ''):lower();
+            };
 
             local BoxOuter = Library:Create('Frame', {
                 BackgroundColor3 = Library.MainColor;
@@ -3201,6 +3363,8 @@ function Library:CreateWindow(...)
                 ZIndex = 2;
                 Parent = Sides[Info.Side] or LeftSide;
             });
+
+            Groupbox.BoxOuter = BoxOuter;
 
             Library:AddToRegistry(BoxOuter, {
                 BackgroundColor3 = 'MainColor';
@@ -3309,6 +3473,8 @@ function Library:CreateWindow(...)
                 Parent = Sides[Info.Side] or LeftSide;
             });
 
+            Tabbox.BoxOuter = BoxOuter;
+
             Library:AddToRegistry(BoxOuter, {
                 BackgroundColor3 = 'MainColor';
                 BorderColor3 = 'OutlineColor';
@@ -3355,7 +3521,10 @@ function Library:CreateWindow(...)
             });
 
             function Tabbox:AddTab(Name)
-                local Tab = {};
+                local Tab = {
+                    SearchItems = {};
+                    NameLower = tostring(Name or ''):lower();
+                };
 
                 local Button = Library:Create('Frame', {
                     BackgroundColor3 = Library.MainColor;
