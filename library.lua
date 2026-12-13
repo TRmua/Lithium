@@ -3157,6 +3157,7 @@ function Library:CreateWindow(...)
         BackgroundColor3 = Library.MainColor;
         BorderColor3 = Library.OutlineColor;
         BorderMode = Enum.BorderMode.Inset;
+        ClipsDescendants = true;
         Size = UDim2.new(1, 0, 1, 0);
         ZIndex = 3;
         Parent = SearchOuter;
@@ -3174,22 +3175,34 @@ function Library:CreateWindow(...)
         { BorderColor3 = 'Black' }
     );
 
-    -- Programmatic vector magnifying glass icon (no external asset)
-    local SearchIconHolder = Library:Create('Frame', {
-        Name = 'SearchIcon';
+    -- Clickable magnifying glass search button on the left
+    local SearchIconButton = Library:Create('TextButton', {
+        Name = 'SearchIconButton';
         AnchorPoint = Vector2.new(0, 0.5);
         BackgroundTransparency = 1;
-        Position = UDim2.new(0, 6, 0.5, 0);
-        Size = UDim2.fromOffset(12, 12);
-        ZIndex = 4;
+        Position = UDim2.new(0, 2, 0.5, 0);
+        Size = UDim2.fromOffset(18, 18);
+        Text = '';
+        AutoButtonColor = false;
+        ZIndex = 5;
         Parent = SearchInner;
+    });
+
+    local SearchIconHolder = Library:Create('Frame', {
+        Name = 'SearchIcon';
+        AnchorPoint = Vector2.new(0.5, 0.5);
+        BackgroundTransparency = 1;
+        Position = UDim2.fromScale(0.5, 0.5);
+        Size = UDim2.fromOffset(12, 12);
+        ZIndex = 5;
+        Parent = SearchIconButton;
     });
 
     local SearchLens = Library:Create('Frame', {
         BackgroundTransparency = 1;
         Position = UDim2.fromOffset(1, 1);
         Size = UDim2.fromOffset(7, 7);
-        ZIndex = 4;
+        ZIndex = 5;
         Parent = SearchIconHolder;
     });
 
@@ -3210,31 +3223,8 @@ function Library:CreateWindow(...)
         Position = UDim2.fromOffset(7, 8);
         Rotation = 45;
         Size = UDim2.fromOffset(4, 1.4);
-        ZIndex = 4;
+        ZIndex = 5;
         Parent = SearchIconHolder;
-    });
-
-    local SearchBox = Library:Create('TextBox', {
-        BackgroundTransparency = 1;
-        Position = UDim2.new(0, 22, 0, 0);
-        Size = UDim2.new(1, -40, 1, 0);
-        Font = Library.Font;
-        PlaceholderColor3 = Color3.fromRGB(145, 145, 145);
-        PlaceholderText = 'Search... (Ctrl+F)';
-        Text = '';
-        TextColor3 = Library.FontColor;
-        TextSize = 13;
-        TextStrokeTransparency = 0;
-        TextXAlignment = Enum.TextXAlignment.Left;
-        ClearTextOnFocus = false;
-        ZIndex = 4;
-        Parent = SearchInner;
-    });
-
-    Library:ApplyTextStroke(SearchBox);
-
-    Library:AddToRegistry(SearchBox, {
-        TextColor3 = 'FontColor';
     });
 
     -- Quick-clear button ('x') on the right side of the search bar
@@ -3242,7 +3232,7 @@ function Library:CreateWindow(...)
         Name = 'ClearSearchButton';
         AnchorPoint = Vector2.new(1, 0.5);
         BackgroundTransparency = 1;
-        Position = UDim2.new(1, -3, 0.5, 0);
+        Position = UDim2.new(1, -2, 0.5, 0);
         Size = UDim2.fromOffset(16, 16);
         Font = Library.Font;
         Text = 'x';
@@ -3260,6 +3250,40 @@ function Library:CreateWindow(...)
         { TextColor3 = 'AccentColor' },
         { TextColor3 = Color3.fromRGB(165, 165, 165) }
     );
+
+    -- Clipped container strictly between the search icon (left) and clear button (right)
+    local SearchTextClip = Library:Create('Frame', {
+        Name = 'SearchTextClip';
+        BackgroundTransparency = 1;
+        ClipsDescendants = true;
+        Position = UDim2.new(0, 22, 0, 0);
+        Size = UDim2.new(1, -26, 1, 0);
+        ZIndex = 4;
+        Parent = SearchInner;
+    });
+
+    local SearchBox = Library:Create('TextBox', {
+        BackgroundTransparency = 1;
+        Position = UDim2.fromOffset(0, 0);
+        Size = UDim2.new(1, 0, 1, 0);
+        Font = Library.Font;
+        PlaceholderColor3 = Color3.fromRGB(145, 145, 145);
+        PlaceholderText = 'Search... (Ctrl+F)';
+        Text = '';
+        TextColor3 = Library.FontColor;
+        TextSize = 13;
+        TextStrokeTransparency = 0;
+        TextXAlignment = Enum.TextXAlignment.Left;
+        ClearTextOnFocus = false;
+        ZIndex = 4;
+        Parent = SearchTextClip;
+    });
+
+    Library:ApplyTextStroke(SearchBox);
+
+    Library:AddToRegistry(SearchBox, {
+        TextColor3 = 'FontColor';
+    });
 
     local TabContainer = Library:Create('Frame', {
         BackgroundColor3 = Library.BackgroundColor;
@@ -3309,10 +3333,27 @@ function Library:CreateWindow(...)
         Groupbox:Resize();
     end;
 
+    local function SyncSearchBoxScroll()
+        local HasText = (#tostring(SearchBox.Text or '') > 0);
+        local RightReserve = HasText and 40 or 26;
+        SearchTextClip.Size = UDim2.new(1, -RightReserve, 1, 0);
+
+        local ClipWidth = math.max(10, SearchTextClip.AbsoluteSize.X - 2);
+        local TextWidth = TextService:GetTextSize(SearchBox.Text, SearchBox.TextSize, SearchBox.Font, Vector2.new(math.huge, SearchTextClip.AbsoluteSize.Y)).X;
+
+        if (not SearchBox:IsFocused()) or TextWidth <= ClipWidth then
+            SearchBox.Size = UDim2.new(1, 0, 1, 0);
+            SearchBox.Position = UDim2.fromOffset(0, 0);
+        else
+            SearchBox.Size = UDim2.fromOffset(TextWidth + 8, SearchTextClip.AbsoluteSize.Y);
+            SearchBox.Position = UDim2.fromOffset(math.min(0, ClipWidth - TextWidth), 0);
+        end;
+    end;
+
     local function ApplySearchFilter()
         local RawText = tostring(SearchBox.Text or '');
         ClearSearchButton.Visible = (#RawText > 0);
-        SearchBox.Size = (#RawText > 0) and UDim2.new(1, -40, 1, 0) or UDim2.new(1, -26, 1, 0);
+        SyncSearchBoxScroll();
 
         local ActiveColor = (#RawText > 0) and Library.AccentColor or Color3.fromRGB(155, 155, 155);
         SearchLensStroke.Color = ActiveColor;
@@ -3347,6 +3388,26 @@ function Library:CreateWindow(...)
     end;
 
     SearchBox:GetPropertyChangedSignal('Text'):Connect(ApplySearchFilter);
+    SearchBox.Focused:Connect(SyncSearchBoxScroll);
+    SearchBox.FocusLost:Connect(SyncSearchBoxScroll);
+    SearchTextClip:GetPropertyChangedSignal('AbsoluteSize'):Connect(SyncSearchBoxScroll);
+
+    SearchIconButton.MouseEnter:Connect(function()
+        SearchLensStroke.Color = Library.AccentColor;
+        SearchHandle.BackgroundColor3 = Library.AccentColor;
+    end);
+
+    SearchIconButton.MouseLeave:Connect(function()
+        local Color = (#tostring(SearchBox.Text or '') > 0) and Library.AccentColor or Color3.fromRGB(155, 155, 155);
+        SearchLensStroke.Color = Color;
+        SearchHandle.BackgroundColor3 = Color;
+    end);
+
+    SearchIconButton.MouseButton1Click:Connect(function()
+        ApplySearchFilter();
+        SearchBox:CaptureFocus();
+        SyncSearchBoxScroll();
+    end);
 
     ClearSearchButton.MouseButton1Click:Connect(function()
         SearchBox.Text = '';
