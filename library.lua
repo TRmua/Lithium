@@ -1997,7 +1997,7 @@ do
             Parent = SliderInner;
         });
 
-        Library:ApplySheen(Fill, Color3.fromRGB(255, 255, 255), Color3.fromRGB(200, 200, 200), 90);
+        Library:ApplySheen(Fill, Color3.fromRGB(255, 255, 255), Color3.fromRGB(200, 200, 250), 90);
 
         Library:AddToRegistry(Fill, {
             BackgroundColor3 = 'AccentColor';
@@ -2940,6 +2940,7 @@ function Library:CreateWindow(...)
 
     local Window = {
         Tabs = {};
+        ActiveTab = nil;
     };
 
     local Outer = Library:Create('Frame', {
@@ -3044,6 +3045,7 @@ function Library:CreateWindow(...)
         local Tab = {
             Groupboxes = {};
             Tabboxes = {};
+            IsActive = false;
         };
 
         local TabButtonWidth = Library:GetTextBounds(Name, Library.Font, 16);
@@ -3139,29 +3141,43 @@ function Library:CreateWindow(...)
             Right = RightSide;
         };
 
+        function Tab:RefreshVisuals()
+            if Tab.IsActive then
+                Blocker.Visible = true;
+                Blocker.BackgroundTransparency = 0;
+                TabButton.BackgroundColor3 = Library.MainColor;
+                Library.RegistryMap[TabButton].Properties.BackgroundColor3 = 'MainColor';
+                TabButtonLabel.TextColor3 = Library.AccentColor;
+                Library.RegistryMap[TabButtonLabel].Properties.TextColor3 = 'AccentColor';
+                TabFrame.Visible = true;
+            else
+                Blocker.Visible = false;
+                Blocker.BackgroundTransparency = 1;
+                TabButton.BackgroundColor3 = Library.BackgroundColor;
+                Library.RegistryMap[TabButton].Properties.BackgroundColor3 = 'BackgroundColor';
+                TabButtonLabel.TextColor3 = Library.FontColor;
+                Library.RegistryMap[TabButtonLabel].Properties.TextColor3 = 'FontColor';
+                TabFrame.Visible = false;
+            end;
+        end;
+
         function Tab:ShowTab()
-            for _, Tab in next, Window.Tabs do
-                Tab:HideTab();
+            for _, OtherTab in next, Window.Tabs do
+                OtherTab.IsActive = false;
+                OtherTab:HideTab();
             end;
 
-            Blocker.Visible = false;
-            Blocker.BackgroundTransparency = 1;
-            TabButton.BackgroundColor3 = Library.MainColor;
-            Library.RegistryMap[TabButton].Properties.BackgroundColor3 = 'MainColor';
-            TabButtonLabel.TextColor3 = Library.AccentColor;
-            Library.RegistryMap[TabButtonLabel].Properties.TextColor3 = 'AccentColor';
-            TabFrame.Visible = true;
+            Tab.IsActive = true;
+            Window.ActiveTab = Tab;
+            Tab:RefreshVisuals();
         end;
 
         function Tab:HideTab()
-            Blocker.Visible = false;
-            Blocker.BackgroundTransparency = 1;
-            TabButton.BackgroundColor3 = Library.BackgroundColor;
-            Library.RegistryMap[TabButton].Properties.BackgroundColor3 = 'BackgroundColor';
-            TabButtonLabel.TextColor3 = Library.FontColor;
-            Library.RegistryMap[TabButtonLabel].Properties.TextColor3 = 'FontColor';
-            TabFrame.Visible = false;
+            Tab.IsActive = false;
+            Tab:RefreshVisuals();
         end;
+
+        Tab.RefreshVisuals = Tab.RefreshVisuals;
 
         function Tab:SetLayoutOrder(Position)
             TabButton.LayoutOrder = Position;
@@ -3524,6 +3540,12 @@ function Library:CreateWindow(...)
         if Toggled then
             Outer.Visible = true;
 
+            for _, ExistingTab in next, Window.Tabs do
+                if ExistingTab.RefreshVisuals then
+                    ExistingTab:RefreshVisuals();
+                end;
+            end;
+
             task.spawn(function()
                 local State = InputService.MouseIconEnabled;
 
@@ -3600,6 +3622,14 @@ function Library:CreateWindow(...)
         task.wait(FadeTime);
 
         Outer.Visible = Toggled;
+
+        if Toggled then
+            for _, ExistingTab in next, Window.Tabs do
+                if ExistingTab.RefreshVisuals then
+                    ExistingTab:RefreshVisuals();
+                end;
+            end;
+        end;
 
         Fading = false;
     end
