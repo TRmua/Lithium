@@ -3042,6 +3042,7 @@ function Library:CreateWindow(...)
     end;
 
     local TabBlockers = {};
+    local IsMenuShown = false;
 
     function Window:AddTab(Name)
         local Tab = {
@@ -3082,7 +3083,7 @@ function Library:CreateWindow(...)
             Position = UDim2.new(0, 0, 1, -2);
             Size = UDim2.new(1, 0, 0, 2);
             BackgroundTransparency = 1;
-            Visible = true;
+            Visible = false;
             ZIndex = 3;
             Parent = TabButton;
         });
@@ -3149,16 +3150,17 @@ function Library:CreateWindow(...)
         Tab.Blocker = Blocker;
 
         function Tab:RefreshVisuals()
-            Blocker.Visible = true;
+            local ShouldShowBlocker = IsMenuShown and Tab.IsActive;
+            Blocker.Visible = ShouldShowBlocker;
+            Blocker.BackgroundTransparency = ShouldShowBlocker and 0 or 1;
+
             if Tab.IsActive then
-                Blocker.BackgroundTransparency = 0;
                 TabButton.BackgroundColor3 = Library.MainColor;
                 Library.RegistryMap[TabButton].Properties.BackgroundColor3 = 'MainColor';
                 TabButtonLabel.TextColor3 = Library.AccentColor;
                 Library.RegistryMap[TabButtonLabel].Properties.TextColor3 = 'AccentColor';
                 TabFrame.Visible = true;
             else
-                Blocker.BackgroundTransparency = 1;
                 TabButton.BackgroundColor3 = Library.BackgroundColor;
                 Library.RegistryMap[TabButton].Properties.BackgroundColor3 = 'BackgroundColor';
                 TabButtonLabel.TextColor3 = Library.FontColor;
@@ -3548,6 +3550,7 @@ function Library:CreateWindow(...)
         Fading = true;
         Toggled = (not Toggled);
         ModalElement.Modal = Toggled;
+        IsMenuShown = Toggled;
 
         SyncAllTabs();
 
