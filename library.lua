@@ -93,29 +93,6 @@ local function GetTeamsString()
     return TeamList;
 end;
 
-local function ResolveImageAsset(Source)
-    if type(Source) ~= 'string' or Source == '' then
-        return '';
-    end;
-
-    if Source:find('^rbxassetid://') or Source:find('^rbxasset://') or Source:find('^https?://') then
-        return Source;
-    end;
-
-    if isfile and getcustomasset and isfile(Source) then
-        local ok, asset = pcall(getcustomasset, Source);
-        if ok and type(asset) == 'string' then
-            return asset;
-        end;
-    end;
-
-    if Source:match('^%d+$') then
-        return 'rbxassetid://' .. Source;
-    end;
-
-    return Source;
-end;
-
 function Library:SafeCallback(f, ...)
     if (not f) then
         return;
@@ -178,41 +155,6 @@ function Library:ApplySheen(Inst, TopColor, BottomColor, Rotation)
         Rotation = Rotation or 90;
         Parent = Inst;
     });
-end;
-
-function Library:SetBackgroundImage(TargetParent, ImageSource, Transparency, ScaleType)
-    assert(TargetParent, 'SetBackgroundImage: Missing TargetParent.');
-
-    local Existing = TargetParent:FindFirstChild('CustomBackgroundImage');
-    if Existing then
-        Existing:Destroy();
-    end;
-
-    local Resolved = ResolveImageAsset(ImageSource);
-    if Resolved == '' then
-        return nil;
-    end;
-
-    local BgLabel = Library:Create('ImageLabel', {
-        Name = 'CustomBackgroundImage';
-        BackgroundTransparency = 1;
-        BorderSizePixel = 0;
-        Position = UDim2.fromScale(0, 0);
-        Size = UDim2.fromScale(1, 1);
-        Image = Resolved;
-        ImageTransparency = Transparency or 0.78;
-        ScaleType = ScaleType or Enum.ScaleType.Crop;
-        ZIndex = 0;
-        Parent = TargetParent;
-    });
-
-    for _, Child in next, TargetParent:GetChildren() do
-        if Child ~= BgLabel and Child:IsA('GuiObject') and Child.ZIndex <= BgLabel.ZIndex then
-            Child.ZIndex = 1;
-        end;
-    end;
-
-    return BgLabel;
 end;
 
 function Library:CreateLabel(Properties, IsHud)
@@ -3098,18 +3040,6 @@ function Library:CreateWindow(...)
         WindowLabel.Text = Title;
     end;
 
-    function Window:SetBackgroundImage(ImageSource, Transparency, ScaleType)
-        return Library:SetBackgroundImage(MainSectionInner, ImageSource, Transparency, ScaleType);
-    end;
-
-    if Config.BackgroundImage then
-        Window:SetBackgroundImage(
-            Config.BackgroundImage,
-            Config.BackgroundImageTransparency,
-            Config.BackgroundImageScaleType
-        );
-    end;
-
     function Window:AddTab(Name)
         local Tab = {
             Groupboxes = {};
@@ -3147,6 +3077,7 @@ function Library:CreateWindow(...)
             Position = UDim2.new(0, 0, 1, -2);
             Size = UDim2.new(1, 0, 0, 2);
             BackgroundTransparency = 1;
+            Visible = false;
             ZIndex = 3;
             Parent = TabButton;
         });
@@ -3213,7 +3144,8 @@ function Library:CreateWindow(...)
                 Tab:HideTab();
             end;
 
-            Blocker.BackgroundTransparency = 0;
+            Blocker.Visible = false;
+            Blocker.BackgroundTransparency = 1;
             TabButton.BackgroundColor3 = Library.MainColor;
             Library.RegistryMap[TabButton].Properties.BackgroundColor3 = 'MainColor';
             TabButtonLabel.TextColor3 = Library.AccentColor;
@@ -3222,6 +3154,7 @@ function Library:CreateWindow(...)
         end;
 
         function Tab:HideTab()
+            Blocker.Visible = false;
             Blocker.BackgroundTransparency = 1;
             TabButton.BackgroundColor3 = Library.BackgroundColor;
             Library.RegistryMap[TabButton].Properties.BackgroundColor3 = 'BackgroundColor';
