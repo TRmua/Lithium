@@ -3127,7 +3127,7 @@ function Library:CreateWindow(...)
     local TabArea = Library:Create('Frame', {
         BackgroundTransparency = 1;
         Position = UDim2.new(0, 8, 0, 8);
-        Size = UDim2.new(1, -184, 0, 21);
+        Size = UDim2.new(1, -196, 0, 21);
         ClipsDescendants = true;
         ZIndex = 1;
         Parent = MainSectionInner;
@@ -3143,8 +3143,8 @@ function Library:CreateWindow(...)
     local SearchOuter = Library:Create('Frame', {
         BackgroundColor3 = Color3.new(0, 0, 0);
         BorderColor3 = Color3.new(0, 0, 0);
-        Position = UDim2.new(1, -172, 0, 8);
-        Size = UDim2.new(0, 164, 0, 21);
+        Position = UDim2.new(1, -184, 0, 8);
+        Size = UDim2.new(0, 176, 0, 21);
         ZIndex = 2;
         Parent = MainSectionInner;
     });
@@ -3174,10 +3174,50 @@ function Library:CreateWindow(...)
         { BorderColor3 = 'Black' }
     );
 
+    -- Programmatic vector magnifying glass icon (no external asset)
+    local SearchIconHolder = Library:Create('Frame', {
+        Name = 'SearchIcon';
+        AnchorPoint = Vector2.new(0, 0.5);
+        BackgroundTransparency = 1;
+        Position = UDim2.new(0, 6, 0.5, 0);
+        Size = UDim2.fromOffset(12, 12);
+        ZIndex = 4;
+        Parent = SearchInner;
+    });
+
+    local SearchLens = Library:Create('Frame', {
+        BackgroundTransparency = 1;
+        Position = UDim2.fromOffset(1, 1);
+        Size = UDim2.fromOffset(7, 7);
+        ZIndex = 4;
+        Parent = SearchIconHolder;
+    });
+
+    Library:Create('UICorner', {
+        CornerRadius = UDim.new(1, 0);
+        Parent = SearchLens;
+    });
+
+    local SearchLensStroke = Library:Create('UIStroke', {
+        Color = Color3.fromRGB(155, 155, 155);
+        Thickness = 1.4;
+        Parent = SearchLens;
+    });
+
+    local SearchHandle = Library:Create('Frame', {
+        BackgroundColor3 = Color3.fromRGB(155, 155, 155);
+        BorderSizePixel = 0;
+        Position = UDim2.fromOffset(7, 8);
+        Rotation = 45;
+        Size = UDim2.fromOffset(4, 1.4);
+        ZIndex = 4;
+        Parent = SearchIconHolder;
+    });
+
     local SearchBox = Library:Create('TextBox', {
         BackgroundTransparency = 1;
-        Position = UDim2.new(0, 6, 0, 0);
-        Size = UDim2.new(1, -12, 1, 0);
+        Position = UDim2.new(0, 22, 0, 0);
+        Size = UDim2.new(1, -40, 1, 0);
         Font = Library.Font;
         PlaceholderColor3 = Color3.fromRGB(145, 145, 145);
         PlaceholderText = 'Search... (Ctrl+F)';
@@ -3197,52 +3237,29 @@ function Library:CreateWindow(...)
         TextColor3 = 'FontColor';
     });
 
-    local ResizeGrip = Library:Create('Frame', {
-        Name = 'ResizeGrip';
-        AnchorPoint = Vector2.new(1, 1);
-        BackgroundColor3 = Library.AccentColor;
-        BorderColor3 = Color3.new(0, 0, 0);
-        BorderSizePixel = 1;
-        Position = UDim2.new(1, -2, 1, -2);
-        Size = UDim2.new(0, 9, 0, 9);
-        ZIndex = 12;
-        Parent = Inner;
+    -- Quick-clear button ('x') on the right side of the search bar
+    local ClearSearchButton = Library:Create('TextButton', {
+        Name = 'ClearSearchButton';
+        AnchorPoint = Vector2.new(1, 0.5);
+        BackgroundTransparency = 1;
+        Position = UDim2.new(1, -3, 0.5, 0);
+        Size = UDim2.fromOffset(16, 16);
+        Font = Library.Font;
+        Text = 'x';
+        TextColor3 = Color3.fromRGB(165, 165, 165);
+        TextSize = 13;
+        TextStrokeTransparency = 0;
+        Visible = false;
+        ZIndex = 5;
+        Parent = SearchInner;
     });
 
-    Library:AddToRegistry(ResizeGrip, {
-        BackgroundColor3 = 'AccentColor';
-    });
+    Library:ApplyTextStroke(ClearSearchButton);
 
-    local MIN_WINDOW_WIDTH = 560;
-    local MIN_WINDOW_HEIGHT = 360;
-
-    ResizeGrip.InputBegan:Connect(function(Input)
-        if Input.UserInputType == Enum.UserInputType.MouseButton1 and not Library:MouseIsOverOpenedFrame() then
-            local StartMouse = Vector2.new(Mouse.X, Mouse.Y);
-            local StartSize = Outer.Size;
-            local StartPos = Outer.Position;
-            local Anchor = Outer.AnchorPoint;
-
-            while InputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) do
-                local Delta = Vector2.new(Mouse.X - StartMouse.X, Mouse.Y - StartMouse.Y);
-                local NewWidth = math.max(MIN_WINDOW_WIDTH, StartSize.X.Offset + Delta.X);
-                local NewHeight = math.max(MIN_WINDOW_HEIGHT, StartSize.Y.Offset + Delta.Y);
-
-                local WidthDiff = NewWidth - StartSize.X.Offset;
-                local HeightDiff = NewHeight - StartSize.Y.Offset;
-
-                Outer.Size = UDim2.new(StartSize.X.Scale, NewWidth, StartSize.Y.Scale, NewHeight);
-                Outer.Position = UDim2.new(
-                    StartPos.X.Scale,
-                    StartPos.X.Offset + (WidthDiff * Anchor.X),
-                    StartPos.Y.Scale,
-                    StartPos.Y.Offset + (HeightDiff * Anchor.Y)
-                );
-
-                RenderStepped:Wait();
-            end;
-        end;
-    end);
+    Library:OnHighlight(ClearSearchButton, ClearSearchButton,
+        { TextColor3 = 'AccentColor' },
+        { TextColor3 = Color3.fromRGB(165, 165, 165) }
+    );
 
     local TabContainer = Library:Create('Frame', {
         BackgroundColor3 = Library.BackgroundColor;
@@ -3293,7 +3310,15 @@ function Library:CreateWindow(...)
     end;
 
     local function ApplySearchFilter()
-        local Query = tostring(SearchBox.Text or ''):lower();
+        local RawText = tostring(SearchBox.Text or '');
+        ClearSearchButton.Visible = (#RawText > 0);
+        SearchBox.Size = (#RawText > 0) and UDim2.new(1, -40, 1, 0) or UDim2.new(1, -26, 1, 0);
+
+        local ActiveColor = (#RawText > 0) and Library.AccentColor or Color3.fromRGB(155, 155, 155);
+        SearchLensStroke.Color = ActiveColor;
+        SearchHandle.BackgroundColor3 = ActiveColor;
+
+        local Query = RawText:lower();
 
         for _, Tab in next, Window.Tabs do
             for _, Groupbox in next, Tab.Groupboxes do
@@ -3322,6 +3347,12 @@ function Library:CreateWindow(...)
     end;
 
     SearchBox:GetPropertyChangedSignal('Text'):Connect(ApplySearchFilter);
+
+    ClearSearchButton.MouseButton1Click:Connect(function()
+        SearchBox.Text = '';
+        ApplySearchFilter();
+        SearchBox:CaptureFocus();
+    end);
 
     function Window:AddTab(Name)
         local Tab = {
