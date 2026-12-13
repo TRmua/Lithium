@@ -1997,7 +1997,7 @@ do
             Parent = SliderInner;
         });
 
-        Library:ApplySheen(Fill, Color3.fromRGB(255, 255, 255), Color3.fromRGB(200, 200, 250), 90);
+        Library:ApplySheen(Fill, Color3.fromRGB(255, 255, 255), Color3.fromRGB(200, 200, 200), 90);
 
         Library:AddToRegistry(Fill, {
             BackgroundColor3 = 'AccentColor';
@@ -3079,7 +3079,7 @@ function Library:CreateWindow(...)
             Position = UDim2.new(0, 0, 1, -2);
             Size = UDim2.new(1, 0, 0, 2);
             BackgroundTransparency = 1;
-            Visible = false;
+            Visible = true;
             ZIndex = 3;
             Parent = TabButton;
         });
@@ -3142,8 +3142,8 @@ function Library:CreateWindow(...)
         };
 
         function Tab:RefreshVisuals()
+            Blocker.Visible = true;
             if Tab.IsActive then
-                Blocker.Visible = true;
                 Blocker.BackgroundTransparency = 0;
                 TabButton.BackgroundColor3 = Library.MainColor;
                 Library.RegistryMap[TabButton].Properties.BackgroundColor3 = 'MainColor';
@@ -3151,7 +3151,6 @@ function Library:CreateWindow(...)
                 Library.RegistryMap[TabButtonLabel].Properties.TextColor3 = 'AccentColor';
                 TabFrame.Visible = true;
             else
-                Blocker.Visible = false;
                 Blocker.BackgroundTransparency = 1;
                 TabButton.BackgroundColor3 = Library.BackgroundColor;
                 Library.RegistryMap[TabButton].Properties.BackgroundColor3 = 'BackgroundColor';
@@ -3176,8 +3175,6 @@ function Library:CreateWindow(...)
             Tab.IsActive = false;
             Tab:RefreshVisuals();
         end;
-
-        Tab.RefreshVisuals = Tab.RefreshVisuals;
 
         function Tab:SetLayoutOrder(Position)
             TabButton.LayoutOrder = Position;
