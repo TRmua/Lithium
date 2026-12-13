@@ -3126,8 +3126,8 @@ function Library:CreateWindow(...)
 
     local TabArea = Library:Create('Frame', {
         BackgroundTransparency = 1;
-        Position = UDim2.new(0, 8, 0, 8);
-        Size = UDim2.new(1, -196, 0, 21);
+        Position = UDim2.new(0, 10, 0, 8);
+        Size = UDim2.new(1, -198, 0, 21);
         ClipsDescendants = false;
         ZIndex = 1;
         Parent = MainSectionInner;
@@ -3412,20 +3412,6 @@ function Library:CreateWindow(...)
         SearchBox:CaptureFocus();
     end);
 
-    local function RefreshTabDividers()
-        for _, Child in next, TabArea:GetChildren() do
-            if Child:IsA('Frame') then
-                local Divider = Child:FindFirstChild('LeftDivider');
-                if Divider then
-                    Divider.Visible = (Child.AbsolutePosition.X > TabArea.AbsolutePosition.X + 2);
-                end;
-            end;
-        end;
-    end;
-
-    TabListLayout:GetPropertyChangedSignal('AbsoluteContentSize'):Connect(RefreshTabDividers);
-    TabArea:GetPropertyChangedSignal('AbsolutePosition'):Connect(RefreshTabDividers);
-
     function Window:AddTab(Name)
         local Tab = {
             Groupboxes = {};
@@ -3443,15 +3429,20 @@ function Library:CreateWindow(...)
             Parent = TabArea;
         });
 
-        Library:Create('Frame', {
+        local LeftDivider = Library:Create('Frame', {
             Name = 'LeftDivider';
             BackgroundColor3 = Library.OutlineColor;
             BorderSizePixel = 0;
-            Position = UDim2.new(0, 0, 0, 2);
-            Size = UDim2.new(0, 1, 1, -4);
-            Visible = false;
-            ZIndex = 2;
+            Position = UDim2.new(0, 0, 0.5, 0);
+            AnchorPoint = Vector2.new(0, 0.5);
+            Size = UDim2.new(0, 1, 1, -6);
+            Visible = true;
+            ZIndex = 3;
             Parent = TabButton;
+        });
+
+        Library:AddToRegistry(LeftDivider, {
+            BackgroundColor3 = 'OutlineColor';
         });
 
         Library:ApplySheen(TabButton, Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 190, 190), 90);
@@ -3582,7 +3573,6 @@ function Library:CreateWindow(...)
         function Tab:SetLayoutOrder(Position)
             TabButton.LayoutOrder = Position;
             TabListLayout:ApplyLayout();
-            RefreshTabDividers();
         end;
 
         function Tab:AddGroupbox(Info)
@@ -3922,7 +3912,6 @@ function Library:CreateWindow(...)
         end;
 
         Window.Tabs[Name] = Tab;
-        task.defer(RefreshTabDividers);
         return Tab;
     end;
 
