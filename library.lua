@@ -89,7 +89,7 @@ local function GetTeamsString()
     end;
 
     table.sort(TeamList, function(str1, str2) return str1 < str2 end);
-    
+
     return TeamList;
 end;
 
@@ -545,7 +545,7 @@ do
             Parent = HueSelectorOuter;
         });
 
-        local HueCursor = Library:Create('Frame', { 
+        local HueCursor = Library:Create('Frame', {
             BackgroundColor3 = Color3.new(1, 1, 1);
             AnchorPoint = Vector2.new(0, 0.5);
             BorderColor3 = Color3.new(0, 0, 0);
@@ -604,8 +604,8 @@ do
         });
 
         local TransparencyBoxOuter, TransparencyBoxInner, TransparencyCursor;
-        
-        if Info.Transparency then 
+
+        if Info.Transparency then
             TransparencyBoxOuter = Library:Create('Frame', {
                 BorderColor3 = Color3.new(0, 0, 0);
                 Position = UDim2.fromOffset(4, 251);
@@ -633,7 +633,7 @@ do
                 Parent = TransparencyBoxInner;
             });
 
-            TransparencyCursor = Library:Create('Frame', { 
+            TransparencyCursor = Library:Create('Frame', {
                 BackgroundColor3 = Color3.new(1, 1, 1);
                 AnchorPoint = Vector2.new(0.5, 0);
                 BorderColor3 = Color3.new(0, 0, 0);
@@ -742,7 +742,7 @@ do
                     TextXAlignment = Enum.TextXAlignment.Left,
                 });
 
-                Library:OnHighlight(Button, Button, 
+                Library:OnHighlight(Button, Button,
                     { TextColor3 = 'AccentColor' },
                     { TextColor3 = 'FontColor' }
                 );
@@ -2701,7 +2701,7 @@ do
             Dependencies = {};
             SearchItems = {};
         };
-        
+
         local Groupbox = self;
         local Container = Groupbox.Container;
 
@@ -3128,7 +3128,7 @@ function Library:CreateWindow(...)
         BackgroundTransparency = 1;
         Position = UDim2.new(0, 8, 0, 8);
         Size = UDim2.new(1, -196, 0, 21);
-        ClipsDescendants = true;
+        ClipsDescendants = false;
         ZIndex = 1;
         Parent = MainSectionInner;
     });
@@ -3175,7 +3175,6 @@ function Library:CreateWindow(...)
         { BorderColor3 = 'Black' }
     );
 
-    -- Clickable magnifying glass search button on the left
     local SearchIconButton = Library:Create('TextButton', {
         Name = 'SearchIconButton';
         AnchorPoint = Vector2.new(0, 0.5);
@@ -3227,7 +3226,6 @@ function Library:CreateWindow(...)
         Parent = SearchIconHolder;
     });
 
-    -- Quick-clear button ('x') on the right side of the search bar
     local ClearSearchButton = Library:Create('TextButton', {
         Name = 'ClearSearchButton';
         AnchorPoint = Vector2.new(1, 0.5);
@@ -3251,7 +3249,6 @@ function Library:CreateWindow(...)
         { TextColor3 = Color3.fromRGB(165, 165, 165) }
     );
 
-    -- Clipped container strictly between the search icon (left) and clear button (right)
     local SearchTextClip = Library:Create('Frame', {
         Name = 'SearchTextClip';
         BackgroundTransparency = 1;
@@ -3415,6 +3412,20 @@ function Library:CreateWindow(...)
         SearchBox:CaptureFocus();
     end);
 
+    local function RefreshTabDividers()
+        for _, Child in next, TabArea:GetChildren() do
+            if Child:IsA('Frame') then
+                local Divider = Child:FindFirstChild('LeftDivider');
+                if Divider then
+                    Divider.Visible = (Child.AbsolutePosition.X > TabArea.AbsolutePosition.X + 2);
+                end;
+            end;
+        end;
+    end;
+
+    TabListLayout:GetPropertyChangedSignal('AbsoluteContentSize'):Connect(RefreshTabDividers);
+    TabArea:GetPropertyChangedSignal('AbsolutePosition'):Connect(RefreshTabDividers);
+
     function Window:AddTab(Name)
         local Tab = {
             Groupboxes = {};
@@ -3430,6 +3441,17 @@ function Library:CreateWindow(...)
             Size = UDim2.new(0, TabButtonWidth + 8 + 4, 1, 0);
             ZIndex = 1;
             Parent = TabArea;
+        });
+
+        Library:Create('Frame', {
+            Name = 'LeftDivider';
+            BackgroundColor3 = Library.OutlineColor;
+            BorderSizePixel = 0;
+            Position = UDim2.new(0, 0, 0, 2);
+            Size = UDim2.new(0, 1, 1, -4);
+            Visible = false;
+            ZIndex = 2;
+            Parent = TabButton;
         });
 
         Library:ApplySheen(TabButton, Color3.fromRGB(255, 255, 255), Color3.fromRGB(190, 190, 190), 90);
@@ -3560,6 +3582,7 @@ function Library:CreateWindow(...)
         function Tab:SetLayoutOrder(Position)
             TabButton.LayoutOrder = Position;
             TabListLayout:ApplyLayout();
+            RefreshTabDividers();
         end;
 
         function Tab:AddGroupbox(Info)
@@ -3899,6 +3922,7 @@ function Library:CreateWindow(...)
         end;
 
         Window.Tabs[Name] = Tab;
+        task.defer(RefreshTabDividers);
         return Tab;
     end;
 
