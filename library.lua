@@ -40,7 +40,7 @@ local Library = {
     RiskColor = Color3.fromRGB(255, 50, 50),
 
     Black = Color3.new(0, 0, 0);
-    Font = Enum.Font.Code,
+    Font = Enum.Font.Ubuntu,
 
     OpenedFrames = {};
     DependencyBoxes = {};
@@ -2057,6 +2057,30 @@ do
             Parent = SliderInner;
         });
 
+        local DirectInputBox = Library:Create('TextBox', {
+            BackgroundColor3 = Library.BackgroundColor;
+            BorderColor3 = Library.AccentColor;
+            BorderSizePixel = 1;
+            Size = UDim2.new(1, 0, 1, 0);
+            Font = Library.Font;
+            Text = '';
+            TextColor3 = Library.FontColor;
+            TextSize = 13;
+            TextStrokeTransparency = 0;
+            ClearTextOnFocus = false;
+            Visible = false;
+            ZIndex = 11;
+            Parent = SliderInner;
+        });
+
+        Library:ApplyTextStroke(DirectInputBox);
+
+        Library:AddToRegistry(DirectInputBox, {
+            BackgroundColor3 = 'BackgroundColor';
+            BorderColor3 = 'AccentColor';
+            TextColor3 = 'FontColor';
+        });
+
         Library:OnHighlight(SliderOuter, SliderOuter,
             { BorderColor3 = 'AccentColor' },
             { BorderColor3 = 'Black' }
@@ -2121,7 +2145,7 @@ do
                 return;
             end;
 
-            Num = math.clamp(Num, Slider.Min, Slider.Max);
+            Num = Round(math.clamp(Num, Slider.Min, Slider.Max));
 
             Slider.Value = Num;
             Slider:Display();
@@ -2130,13 +2154,52 @@ do
             Library:SafeCallback(Slider.Changed, Slider.Value);
         end;
 
+        local function OpenDirectInput()
+            DirectInputBox.Text = tostring(Slider.Value);
+            DirectInputBox.Visible = true;
+            DisplayLabel.Visible = false;
+            DirectInputBox:CaptureFocus();
+        end;
+
+        DirectInputBox.FocusLost:Connect(function(Enter)
+            if Enter then
+                local OldValue = Slider.Value;
+                Slider:SetValue(DirectInputBox.Text);
+                if Slider.Value ~= OldValue then
+                    Library:AttemptSave();
+                end;
+            end;
+
+            DirectInputBox.Visible = false;
+            DisplayLabel.Visible = true;
+        end);
+
+        local LastClickTime = 0;
+
         SliderInner.InputBegan:Connect(function(Input)
-            if Input.UserInputType == Enum.UserInputType.MouseButton1 and not Library:MouseIsOverOpenedFrame() then
+            if Library:MouseIsOverOpenedFrame() or DirectInputBox.Visible then
+                return;
+            end;
+
+            if Input.UserInputType == Enum.UserInputType.MouseButton2 then
+                OpenDirectInput();
+                return;
+            end;
+
+            if Input.UserInputType == Enum.UserInputType.MouseButton1 then
+                local Now = tick();
+                if (Now - LastClickTime) <= 0.3 then
+                    LastClickTime = 0;
+                    OpenDirectInput();
+                    return;
+                end;
+                LastClickTime = Now;
+
                 local mPos = Mouse.X;
                 local gPos = Fill.Size.X.Offset;
                 local Diff = mPos - (Fill.AbsolutePosition.X + gPos);
 
-                while InputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) do
+                while InputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) and not DirectInputBox.Visible do
                     local nMPos = Mouse.X;
                     local nX = math.clamp(gPos + (nMPos - mPos) + Diff, 0, Slider.MaxSize);
 
@@ -2155,6 +2218,17 @@ do
                 end;
 
                 Library:AttemptSave();
+            end;
+        end);
+
+        SliderInner.InputChanged:Connect(function(Input)
+            if Input.UserInputType == Enum.UserInputType.MouseWheel and not Library:MouseIsOverOpenedFrame() and not DirectInputBox.Visible then
+                local Step = (Slider.Rounding == 0) and 1 or (10 ^ (-Slider.Rounding));
+                local OldValue = Slider.Value;
+                Slider:SetValue(Slider.Value + (Input.Position.Z > 0 and Step or -Step));
+                if Slider.Value ~= OldValue then
+                    Library:AttemptSave();
+                end;
             end;
         end);
 
@@ -3106,7 +3180,7 @@ function Library:CreateWindow(...)
         Size = UDim2.new(1, -12, 1, 0);
         Font = Library.Font;
         PlaceholderColor3 = Color3.fromRGB(145, 145, 145);
-        PlaceholderText = 'Search...';
+        PlaceholderText = 'Search... (Ctrl+F)';
         Text = '';
         TextColor3 = Library.FontColor;
         TextSize = 13;
@@ -3122,6 +3196,53 @@ function Library:CreateWindow(...)
     Library:AddToRegistry(SearchBox, {
         TextColor3 = 'FontColor';
     });
+
+    local ResizeGrip = Library:Create('Frame', {
+        Name = 'ResizeGrip';
+        AnchorPoint = Vector2.new(1, 1);
+        BackgroundColor3 = Library.AccentColor;
+        BorderColor3 = Color3.new(0, 0, 0);
+        BorderSizePixel = 1;
+        Position = UDim2.new(1, -2, 1, -2);
+        Size = UDim2.new(0, 9, 0, 9);
+        ZIndex = 12;
+        Parent = Inner;
+    });
+
+    Library:AddToRegistry(ResizeGrip, {
+        BackgroundColor3 = 'AccentColor';
+    });
+
+    local MIN_WINDOW_WIDTH = 560;
+    local MIN_WINDOW_HEIGHT = 360;
+
+    ResizeGrip.InputBegan:Connect(function(Input)
+        if Input.UserInputType == Enum.UserInputType.MouseButton1 and not Library:MouseIsOverOpenedFrame() then
+            local StartMouse = Vector2.new(Mouse.X, Mouse.Y);
+            local StartSize = Outer.Size;
+            local StartPos = Outer.Position;
+            local Anchor = Outer.AnchorPoint;
+
+            while InputService:IsMouseButtonPressed(Enum.UserInputType.MouseButton1) do
+                local Delta = Vector2.new(Mouse.X - StartMouse.X, Mouse.Y - StartMouse.Y);
+                local NewWidth = math.max(MIN_WINDOW_WIDTH, StartSize.X.Offset + Delta.X);
+                local NewHeight = math.max(MIN_WINDOW_HEIGHT, StartSize.Y.Offset + Delta.Y);
+
+                local WidthDiff = NewWidth - StartSize.X.Offset;
+                local HeightDiff = NewHeight - StartSize.Y.Offset;
+
+                Outer.Size = UDim2.new(StartSize.X.Scale, NewWidth, StartSize.Y.Scale, NewHeight);
+                Outer.Position = UDim2.new(
+                    StartPos.X.Scale,
+                    StartPos.X.Offset + (WidthDiff * Anchor.X),
+                    StartPos.Y.Scale,
+                    StartPos.Y.Offset + (HeightDiff * Anchor.Y)
+                );
+
+                RenderStepped:Wait();
+            end;
+        end;
+    end);
 
     local TabContainer = Library:Create('Frame', {
         BackgroundColor3 = Library.BackgroundColor;
@@ -3813,6 +3934,13 @@ function Library:CreateWindow(...)
     end
 
     Library:GiveSignal(InputService.InputBegan:Connect(function(Input, Processed)
+        if Input.UserInputType == Enum.UserInputType.Keyboard and Input.KeyCode == Enum.KeyCode.F then
+            if Toggled and (InputService:IsKeyDown(Enum.KeyCode.LeftControl) or InputService:IsKeyDown(Enum.KeyCode.RightControl)) then
+                SearchBox:CaptureFocus();
+                return;
+            end;
+        end;
+
         if type(Library.ToggleKeybind) == 'table' and Library.ToggleKeybind.Type == 'KeyPicker' then
             if Input.UserInputType == Enum.UserInputType.Keyboard and Input.KeyCode.Name == Library.ToggleKeybind.Value then
                 task.spawn(Library.Toggle)
